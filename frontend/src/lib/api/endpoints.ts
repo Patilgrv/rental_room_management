@@ -13,6 +13,9 @@ export const API_ENDPOINTS = {
     detail: (roomId: string) => `/rooms/${roomId}`,
     billingContext: (roomId: string) => `/rooms/${roomId}/billing-context`,
   },
+  properties: {
+    base: "/properties",
+  },
   people: {
     base: "/people",
     detail: (personId: string) => `/people/${personId}`,
