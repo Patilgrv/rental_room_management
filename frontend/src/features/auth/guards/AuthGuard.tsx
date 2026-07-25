@@ -30,7 +30,7 @@ export function AuthGuard({ children }: Readonly<{ children: ReactNode }>) {
       }
 
       try {
-        const user = await authService.getCurrentUser(token);
+        const user = await authService.getCurrentUser();
         if (active) {
           setAuthState({ status: "authenticated", user });
         }

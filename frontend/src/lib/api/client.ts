@@ -1,15 +1,27 @@
+import axios, { AxiosError, AxiosHeaders, type AxiosInstance, type AxiosRequestConfig } from "axios";
+
 import { ApiError } from "@/lib/api/errors";
+import { tokenStorage } from "@/lib/auth/tokenStorage";
 
 type RequestOptions = {
-  token?: string;
-  headers?: HeadersInit;
+  headers?: AxiosRequestConfig["headers"];
 };
-
-type RequestConfig = RequestInit & RequestOptions;
 
 export type ApiClient = {
   get<TResponse>(endpoint: string, options?: RequestOptions): Promise<TResponse>;
-  
+
+  postJson<TRequest, TResponse>(
+    endpoint: string,
+    payload: TRequest,
+    options?: RequestOptions,
+  ): Promise<TResponse>;
+
+  patchJson<TRequest, TResponse>(
+    endpoint: string,
+    payload: TRequest,
+    options?: RequestOptions,
+  ): Promise<TResponse>;
+
   postForm<TResponse>(
     endpoint: string,
     formData: URLSearchParams,
@@ -18,70 +30,123 @@ export type ApiClient = {
 };
 
 export function createApiClient(baseUrl: string): ApiClient {
-  async function postForm<TResponse>(
-    endpoint: string,
-    formData: URLSearchParams,
-    options: RequestOptions = {},
-  ): Promise<TResponse> {
-    return request<TResponse>(endpoint, {
-      method: "POST",
-      body: formData,
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        ...options.headers,
-      },
-      token: options.token,
-    });
-  }
+  const http = axios.create({
+    baseURL: baseUrl,
+  });
+
+  attachAuthInterceptor(http);
 
   async function get<TResponse>(
     endpoint: string,
     options: RequestOptions = {},
   ): Promise<TResponse> {
-    return request<TResponse>(endpoint, {
-      method: "GET",
-      token: options.token,
-      headers: options.headers,
-    });
-  }
-
-  async function request<TResponse>(endpoint: string, options: RequestConfig): Promise<TResponse> {
-    const headers = new Headers(options.headers);
-
-    if (options.token) {
-      headers.set("Authorization", `Bearer ${options.token}`);
-    }
-
-    const response = await fetch(buildUrl(endpoint), {
-      ...options,
-      headers,
-    });
-
-    if (!response.ok) {
-      throw await toApiError(response);
-    }
-
-    return response.json() as Promise<TResponse>;
-  }
-
-  async function toApiError(response: Response): Promise<ApiError> {
-    const fallbackMessage = `Request failed with status ${response.status}`;
-
     try {
-      const body = (await response.json()) as { detail?: unknown };
-      const message = typeof body.detail === "string" ? body.detail : fallbackMessage;
-      return new ApiError(message, response.status, body);
-    } catch {
-      return new ApiError(fallbackMessage, response.status);
+      const response = await http.get<TResponse>(endpoint, { headers: options.headers });
+      return response.data;
+    } catch (error) {
+      throw toApiError(error);
     }
   }
 
-  function buildUrl(endpoint: string): string {
-    return `${baseUrl}${endpoint}`;
+  async function postJson<TRequest, TResponse>(
+    endpoint: string,
+    payload: TRequest,
+    options: RequestOptions = {},
+  ): Promise<TResponse> {
+    try {
+      const response = await http.post<TResponse>(endpoint, payload, {
+        headers: options.headers,
+      });
+      return response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  async function patchJson<TRequest, TResponse>(
+    endpoint: string,
+    payload: TRequest,
+    options: RequestOptions = {},
+  ): Promise<TResponse> {
+    try {
+      const response = await http.patch<TResponse>(endpoint, payload, {
+        headers: options.headers,
+      });
+      return response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
+  }
+
+  async function postForm<TResponse>(
+    endpoint: string,
+    formData: URLSearchParams,
+    options: RequestOptions = {},
+  ): Promise<TResponse> {
+    try {
+      const response = await http.post<TResponse>(endpoint, formData, {
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          ...options.headers,
+        },
+      });
+      return response.data;
+    } catch (error) {
+      throw toApiError(error);
+    }
   }
 
   return {
     get,
+    patchJson,
+    postJson,
     postForm,
   };
+}
+
+function attachAuthInterceptor(http: AxiosInstance): void {
+  http.interceptors.request.use((config) => {
+    const token = tokenStorage.getAccessToken();
+
+    if (!token) {
+      return config;
+    }
+
+    const headers = AxiosHeaders.from(config.headers);
+    headers.set("Authorization", `Bearer ${token}`);
+
+    return {
+      ...config,
+      headers,
+    };
+  });
+}
+
+function toApiError(error: unknown): ApiError {
+  if (!axios.isAxiosError(error)) {
+    return new ApiError("Something went wrong. Please try again.", 0, error);
+  }
+
+  return axiosErrorToApiError(error);
+}
+
+function axiosErrorToApiError(error: AxiosError): ApiError {
+  const status = error.response?.status ?? 0;
+  const fallbackMessage = status > 0 ? `Request failed with status ${status}` : error.message;
+  const responseData = error.response?.data;
+
+  if (hasStringDetail(responseData)) {
+    return new ApiError(responseData.detail, status, responseData);
+  }
+
+  return new ApiError(fallbackMessage, status, responseData);
+}
+
+function hasStringDetail(value: unknown): value is { detail: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "detail" in value &&
+    typeof value.detail === "string"
+  );
 }

@@ -3,7 +3,7 @@ import type { ApiClient } from "@/lib/api/client";
 import type { CurrentUserResponse, LoginRequest, TokenResponse } from "@/types/api/auth";
 
 export type AuthService = {
-  getCurrentUser(token: string): Promise<CurrentUserResponse>;
+  getCurrentUser(): Promise<CurrentUserResponse>;
   login(payload: LoginRequest): Promise<TokenResponse>;
 };
 
@@ -16,8 +16,8 @@ export function createAuthService(apiClient: ApiClient): AuthService {
     return apiClient.postForm<TokenResponse>(API_ENDPOINTS.auth.login, formData);
   }
 
-  function getCurrentUser(token: string): Promise<CurrentUserResponse> {
-    return apiClient.get<CurrentUserResponse>(API_ENDPOINTS.auth.me, { token });
+  function getCurrentUser(): Promise<CurrentUserResponse> {
+    return apiClient.get<CurrentUserResponse>(API_ENDPOINTS.auth.me);
   }
 
   return {

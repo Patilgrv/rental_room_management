@@ -70,8 +70,9 @@ Protected app pages are wrapped by `AuthGuard`.
 ```text
 Dashboard route loads
   -> AuthGuard reads tokenStorage
-  -> authService.getCurrentUser(token)
-  -> ApiClient.get("/auth/me", { token })
+  -> authService.getCurrentUser()
+  -> Axios request interceptor reads tokenStorage
+  -> ApiClient.get("/auth/me")
   -> backend validates JWT
   -> dashboard renders if valid
   -> token is cleared and user is redirected to /login if invalid
