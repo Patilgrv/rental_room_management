@@ -62,3 +62,20 @@ LoginForm submit
 
 The backend expects OAuth2 form fields named `username` and `password`, so the auth service maps
 frontend `email` to backend `username`.
+
+## Current User Flow
+
+Protected app pages are wrapped by `AuthGuard`.
+
+```text
+Dashboard route loads
+  -> AuthGuard reads tokenStorage
+  -> authService.getCurrentUser(token)
+  -> ApiClient.get("/auth/me", { token })
+  -> backend validates JWT
+  -> dashboard renders if valid
+  -> token is cleared and user is redirected to /login if invalid
+```
+
+This is client-side route protection for user experience. Backend authorization remains the real
+security boundary.
