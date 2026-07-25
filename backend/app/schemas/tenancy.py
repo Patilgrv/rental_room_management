@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.schemas.person import PersonResponse
+
 
 class TenancyCreate(BaseModel):
     room_id: UUID
@@ -44,6 +46,7 @@ class OccupantUpdate(BaseModel):
 class OccupantResponse(BaseModel):
     tenancy_id: UUID
     person_id: UUID
+    person: PersonResponse | None = None
     role: str
     relationship: str | None
     joined_date: date

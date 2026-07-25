@@ -142,3 +142,32 @@ def test_add_primary_occupant_replaces_existing_primary() -> None:
 
     assert occupant.role == "primary"
     assert occupant.rent_responsible is False
+
+
+def test_get_active_for_room_returns_current_tenancy() -> None:
+    room = Room(
+        id=uuid4(),
+        property_id=uuid4(),
+        room_number="Room 1",
+        default_rent=Decimal("5000.00"),
+        electricity_rate=Decimal("10.00"),
+        billing_day=1,
+        due_day=5,
+        active=True,
+    )
+    active_tenancy = Tenancy(
+        id=uuid4(),
+        room_id=room.id,
+        start_date=date(2026, 7, 1),
+        agreed_rent=Decimal("5000.00"),
+        deposit=Decimal("0.00"),
+        expected_occupants=2,
+        status=TenancyStatus.active,
+    )
+    tenancies = FakeTenancyRepository()
+    tenancies.add(active_tenancy)
+    service = TenancyService(tenancies, FakeRoomRepository(room), FakePersonRepository(None))
+
+    tenancy = service.get_active_for_room(room.id)
+
+    assert tenancy == active_tenancy

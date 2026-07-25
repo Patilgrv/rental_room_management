@@ -13,7 +13,10 @@ class TenancyRepository:
     def list(self, active_only: bool = True) -> list[Tenancy]:
         statement = (
             select(Tenancy)
-            .options(selectinload(Tenancy.occupants), selectinload(Tenancy.room))
+            .options(
+                selectinload(Tenancy.occupants).selectinload(TenancyOccupant.person),
+                selectinload(Tenancy.room),
+            )
             .order_by(Tenancy.start_date)
         )
         if active_only:
@@ -23,15 +26,25 @@ class TenancyRepository:
     def get(self, tenancy_id: UUID) -> Tenancy | None:
         statement = (
             select(Tenancy)
-            .options(selectinload(Tenancy.occupants), selectinload(Tenancy.room))
+            .options(
+                selectinload(Tenancy.occupants).selectinload(TenancyOccupant.person),
+                selectinload(Tenancy.room),
+            )
             .where(Tenancy.id == tenancy_id)
         )
         return self.db.scalar(statement)
 
     def get_active_for_room(self, room_id: UUID) -> Tenancy | None:
-        statement = select(Tenancy).where(
-            Tenancy.room_id == room_id,
-            Tenancy.status == TenancyStatus.active,
+        statement = (
+            select(Tenancy)
+            .options(
+                selectinload(Tenancy.occupants).selectinload(TenancyOccupant.person),
+                selectinload(Tenancy.room),
+            )
+            .where(
+                Tenancy.room_id == room_id,
+                Tenancy.status == TenancyStatus.active,
+            )
         )
         return self.db.scalar(statement)
 

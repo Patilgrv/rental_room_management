@@ -25,6 +25,11 @@ class PersonService:
             full_name=payload.full_name,
             phone=payload.phone,
             email=str(payload.email) if payload.email is not None else None,
+            emergency_contact_name=payload.emergency_contact_name,
+            emergency_contact_phone=payload.emergency_contact_phone,
+            aadhaar_number=payload.aadhaar_number,
+            photo_url=payload.photo_url,
+            aadhaar_card_image_url=payload.aadhaar_card_image_url,
         )
         self.people.add(person)
         return person

@@ -14,6 +14,11 @@ class Person(Base, TimestampMixin):
     full_name: Mapped[str] = mapped_column(String(160), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(40))
     email: Mapped[str | None] = mapped_column(String(320))
+    emergency_contact_name: Mapped[str | None] = mapped_column(String(160))
+    emergency_contact_phone: Mapped[str | None] = mapped_column(String(40))
+    aadhaar_number: Mapped[str | None] = mapped_column(String(20))
+    photo_url: Mapped[str | None] = mapped_column(String(500))
+    aadhaar_card_image_url: Mapped[str | None] = mapped_column(String(500))
     active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=true(), nullable=False
     )

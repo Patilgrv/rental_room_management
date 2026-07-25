@@ -30,6 +30,12 @@ class TenancyService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenancy not found")
         return tenancy
 
+    def get_active_for_room(self, room_id: UUID) -> Tenancy | None:
+        room = self.rooms.get(room_id)
+        if room is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Room not found")
+        return self.tenancies.get_active_for_room(room_id)
+
     def create(self, payload: TenancyCreate) -> Tenancy:
         room = self.rooms.get(payload.room_id)
         if room is None or not room.active:
