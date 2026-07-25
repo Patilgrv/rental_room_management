@@ -1,11 +1,5 @@
-import { PlaceholderPage } from "@/features/placeholder/PlaceholderPage";
+import { PeopleManagement } from "@/features/people/components/PeopleManagement";
 
 export default function PeoplePage() {
-  return (
-    <PlaceholderPage
-      title="People"
-      description="Tenant and occupant profiles will be managed here."
-      items={["Full name", "Phone", "Email", "Profile status", "Linked tenancies"]}
-    />
-  );
+  return <PeopleManagement />;
 }

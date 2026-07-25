@@ -8,8 +8,11 @@ import type {
 
 export type PersonService = {
   createPerson(payload: PersonCreateRequest): Promise<PersonResponse>;
+  getPerson(personId: string): Promise<PersonResponse>;
   listPeople(activeOnly?: boolean): Promise<PersonResponse[]>;
   updatePerson(personId: string, payload: PersonUpdateRequest): Promise<PersonResponse>;
+  uploadAadhaarCard(personId: string, file: File): Promise<PersonResponse>;
+  uploadPhoto(personId: string, file: File): Promise<PersonResponse>;
 };
 
 export function createPersonService(apiClient: ApiClient): PersonService {
@@ -25,6 +28,10 @@ export function createPersonService(apiClient: ApiClient): PersonService {
     );
   }
 
+  function getPerson(personId: string): Promise<PersonResponse> {
+    return apiClient.get<PersonResponse>(API_ENDPOINTS.people.detail(personId));
+  }
+
   function updatePerson(
     personId: string,
     payload: PersonUpdateRequest,
@@ -35,9 +42,29 @@ export function createPersonService(apiClient: ApiClient): PersonService {
     );
   }
 
+  function uploadPhoto(personId: string, file: File): Promise<PersonResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return apiClient.postMultipart<PersonResponse>(API_ENDPOINTS.people.photo(personId), formData);
+  }
+
+  function uploadAadhaarCard(personId: string, file: File): Promise<PersonResponse> {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    return apiClient.postMultipart<PersonResponse>(
+      API_ENDPOINTS.people.aadhaarCard(personId),
+      formData,
+    );
+  }
+
   return {
     createPerson,
+    getPerson,
     listPeople,
     updatePerson,
+    uploadAadhaarCard,
+    uploadPhoto,
   };
 }

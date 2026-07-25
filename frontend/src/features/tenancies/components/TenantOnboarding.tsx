@@ -17,8 +17,11 @@ type TenantFormState = {
   emergency_contact_name: string;
   emergency_contact_phone: string;
   aadhaar_number: string;
-  photo_url: string;
-  aadhaar_card_image_url: string;
+};
+
+type TenantFileState = {
+  photo: File | null;
+  aadhaarCard: File | null;
 };
 
 type AssignmentFormState = {
@@ -41,8 +44,11 @@ const emptyTenantForm: TenantFormState = {
   emergency_contact_name: "",
   emergency_contact_phone: "",
   aadhaar_number: "",
-  photo_url: "",
-  aadhaar_card_image_url: "",
+};
+
+const emptyTenantFiles: TenantFileState = {
+  photo: null,
+  aadhaarCard: null,
 };
 
 const today = new Date().toISOString().slice(0, 10);
@@ -66,6 +72,7 @@ export function TenantOnboarding() {
   const [rooms, setRooms] = useState<RoomResponse[]>([]);
   const [tenancies, setTenancies] = useState<TenancyWithOccupantsResponse[]>([]);
   const [tenantForm, setTenantForm] = useState<TenantFormState>(emptyTenantForm);
+  const [tenantFiles, setTenantFiles] = useState<TenantFileState>(emptyTenantFiles);
   const [assignmentForm, setAssignmentForm] = useState<AssignmentFormState>(emptyAssignmentForm);
   const [loading, setLoading] = useState(true);
   const [savingTenant, setSavingTenant] = useState(false);
@@ -117,6 +124,10 @@ export function TenantOnboarding() {
     setTenantForm((current) => ({ ...current, [field]: value }));
   }
 
+  function updateTenantFile(field: keyof TenantFileState, file: File | null) {
+    setTenantFiles((current) => ({ ...current, [field]: file }));
+  }
+
   function updateAssignmentField(field: keyof AssignmentFormState, value: string | boolean) {
     setAssignmentForm((current) => ({ ...current, [field]: value }));
   }
@@ -127,6 +138,7 @@ export function TenantOnboarding() {
 
     try {
       const person = await personService.createPerson(formToPersonCreateRequest(tenantForm));
+      await uploadTenantImages(person.id, tenantFiles);
       const [personList, tenancyList] = await Promise.all([
         personService.listPeople(false),
         tenancyService.listTenancies(false),
@@ -134,6 +146,7 @@ export function TenantOnboarding() {
       setPeople(personList);
       setTenancies(tenancyList);
       setTenantForm(emptyTenantForm);
+      setTenantFiles(emptyTenantFiles);
       setAssignmentForm((current) => ({ ...current, person_id: person.id }));
       toast.success(
         "Tenant profile created",
@@ -143,6 +156,16 @@ export function TenantOnboarding() {
       toast.error("Unable to save tenant", getApiErrorMessage(error));
     } finally {
       setSavingTenant(false);
+    }
+  }
+
+  async function uploadTenantImages(personId: string, selectedFiles: TenantFileState) {
+    if (selectedFiles.photo) {
+      await personService.uploadPhoto(personId, selectedFiles.photo);
+    }
+
+    if (selectedFiles.aadhaarCard) {
+      await personService.uploadAadhaarCard(personId, selectedFiles.aadhaarCard);
     }
   }
 
@@ -283,25 +306,17 @@ export function TenantOnboarding() {
               />
             </Field>
 
-            <Field label="Photo URL">
-              <input
-                value={tenantForm.photo_url}
-                maxLength={500}
-                onChange={(event) => updateTenantField("photo_url", event.target.value)}
-                className={inputClass}
-              />
-            </Field>
+            <FileField
+              label="Photo"
+              selectedFile={tenantFiles.photo}
+              onChange={(file) => updateTenantFile("photo", file)}
+            />
 
-            <Field label="Aadhaar image URL">
-              <input
-                value={tenantForm.aadhaar_card_image_url}
-                maxLength={500}
-                onChange={(event) =>
-                  updateTenantField("aadhaar_card_image_url", event.target.value)
-                }
-                className={inputClass}
-              />
-            </Field>
+            <FileField
+              label="Aadhaar card image"
+              selectedFile={tenantFiles.aadhaarCard}
+              onChange={(file) => updateTenantFile("aadhaarCard", file)}
+            />
 
             <div className="flex justify-end sm:col-span-2">
               <button
@@ -571,6 +586,31 @@ function Field({ children, label }: Readonly<{ children: ReactNode; label: strin
   );
 }
 
+function FileField({
+  label,
+  onChange,
+  selectedFile,
+}: Readonly<{
+  label: string;
+  onChange: (file: File | null) => void;
+  selectedFile: File | null;
+}>) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium text-slate-800">{label}</span>
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+        className="mt-2 block w-full text-sm text-slate-700 file:mr-3 file:h-10 file:rounded file:border-0 file:bg-teal-700 file:px-4 file:text-sm file:font-semibold file:text-white hover:file:bg-teal-800"
+      />
+      <span className="mt-2 block min-h-5 text-xs text-slate-500">
+        {selectedFile ? selectedFile.name : "No image selected"}
+      </span>
+    </label>
+  );
+}
+
 function firstAssignableRoom(
   rooms: RoomResponse[],
   tenancies: TenancyWithOccupantsResponse[],
@@ -615,8 +655,6 @@ function formToPersonCreateRequest(form: TenantFormState): PersonCreateRequest {
     emergency_contact_name: nullableText(form.emergency_contact_name),
     emergency_contact_phone: nullableText(form.emergency_contact_phone),
     aadhaar_number: nullableText(form.aadhaar_number),
-    photo_url: nullableText(form.photo_url),
-    aadhaar_card_image_url: nullableText(form.aadhaar_card_image_url),
   };
 }
 
