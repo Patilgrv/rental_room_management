@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-rental_manager}
       POSTGRES_USER: ${POSTGRES_USER:-rental_app}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-Sipl123}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

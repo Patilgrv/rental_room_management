@@ -7,13 +7,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     app_name: str = "Rental Room Manager API"
     database_url: str = (
-        "postgresql+psycopg://rental_app:change-me-local@database:5432/rental_manager"
+        "postgresql+psycopg://rental_app:Sipl123@localhost:5432/rental_manager"
     )
     backend_cors_origins: str = Field(default="http://localhost:3000")
     secret_key: str = "dev-only-change-me"
     access_token_expire_minutes: int = 30
     owner_email: str = "owner@example.com"
-    owner_password: str = "change-me-owner-password"
+    owner_password: str = "Sipl123"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

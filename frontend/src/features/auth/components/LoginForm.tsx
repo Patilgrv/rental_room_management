@@ -31,7 +31,6 @@ export function LoginForm() {
       setMessage("Signed in. Redirecting to dashboard...");
       router.push("/dashboard");
     } catch (error) {
-      debugger
       setStatus("error");
       setMessage(getApiErrorMessage(error));
     }
@@ -69,7 +68,7 @@ export function LoginForm() {
         id="password"
         name="password"
         type="password"
-        defaultValue="change-me-owner-password"
+        defaultValue="Sipl123"
         autoComplete="current-password"
         required
         className="mt-2 h-11 w-full rounded border border-stone-300 px-3 text-sm outline-none focus:border-teal-700 focus:ring-2 focus:ring-teal-100"

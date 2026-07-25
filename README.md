@@ -117,7 +117,7 @@ Default local credentials come from `.env`:
 
 ```text
 OWNER_EMAIL=owner@example.com
-OWNER_PASSWORD=change-me-owner-password
+OWNER_PASSWORD=Sipl123
 ```
 
 Change those values before using the app for real data.

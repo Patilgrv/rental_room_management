@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql  # Import PostgreSQL dialect
 
 revision: str = "0003_meter_readings"
 down_revision: str | None = "0002_people_tenancies"
@@ -17,7 +18,12 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    meter_reading_status = sa.Enum("draft", "confirmed", "rejected", name="meter_reading_status")
+    # Define PostgreSQL Enum type with create_type=False
+    meter_reading_status = postgresql.ENUM(
+        "draft", "confirmed", "rejected", name="meter_reading_status", create_type=False
+    )
+    
+    # Create the type safely first
     meter_reading_status.create(op.get_bind(), checkfirst=True)
 
     op.create_table(
@@ -68,4 +74,4 @@ def downgrade() -> None:
     op.drop_index("ix_meter_readings_room_id", table_name="meter_readings")
     op.drop_index("ix_meter_readings_reading_date", table_name="meter_readings")
     op.drop_table("meter_readings")
-    sa.Enum(name="meter_reading_status").drop(op.get_bind(), checkfirst=True)
+    postgresql.ENUM(name="meter_reading_status").drop(op.get_bind(), checkfirst=True)
