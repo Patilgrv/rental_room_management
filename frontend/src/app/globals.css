@@ -26,3 +26,13 @@ body {
 a {
   color: inherit;
 }
+
+@keyframes api-loader {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  100% {
+    transform: translateX(310%);
+  }
+}

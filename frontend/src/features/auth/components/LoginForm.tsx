@@ -7,18 +7,18 @@ import { useState } from "react";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { authService } from "@/lib/api/services";
 import { tokenStorage } from "@/lib/auth/tokenStorage";
+import { useToast } from "@/components/feedback/AppFeedbackProvider";
 
 type LoginStatus = "idle" | "loading" | "success" | "error";
 
 export function LoginForm() {
   const router = useRouter();
+  const toast = useToast();
   const [status, setStatus] = useState<LoginStatus>("idle");
-  const [message, setMessage] = useState("Backend authentication is now wired for this form.");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus("loading");
-    setMessage("Signing in...");
 
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "");
@@ -28,11 +28,11 @@ export function LoginForm() {
       const token = await authService.login({ email, password });
       tokenStorage.setAccessToken(token.access_token);
       setStatus("success");
-      setMessage("Signed in. Redirecting to dashboard...");
+      toast.success("Signed in", "Redirecting to dashboard.");
       router.push("/dashboard");
     } catch (error) {
       setStatus("error");
-      setMessage(getApiErrorMessage(error));
+      toast.error("Login failed", getApiErrorMessage(error));
     }
   }
 
@@ -81,17 +81,6 @@ export function LoginForm() {
       >
         {status === "loading" ? "Signing in..." : "Sign in"}
       </button>
-
-      <p
-        className={[
-          "mt-4 rounded border px-3 py-2 text-xs leading-5",
-          status === "error"
-            ? "border-red-200 bg-red-50 text-red-800"
-            : "border-amber-200 bg-amber-50 text-amber-900",
-        ].join(" ")}
-      >
-        {message}
-      </p>
     </form>
   );
 }

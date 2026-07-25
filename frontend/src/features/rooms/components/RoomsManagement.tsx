@@ -3,6 +3,7 @@
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 
+import { useToast } from "@/components/feedback/AppFeedbackProvider";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { propertyService, roomService } from "@/lib/api/services";
 import type { PropertyResponse } from "@/types/api/property";
@@ -29,11 +30,11 @@ const emptyForm: RoomFormState = {
 };
 
 export function RoomsManagement() {
+  const toast = useToast();
   const [properties, setProperties] = useState<PropertyResponse[]>([]);
   const [rooms, setRooms] = useState<RoomResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
   const [modalMode, setModalMode] = useState<ModalMode | null>(null);
   const [selectedRoom, setSelectedRoom] = useState<RoomResponse | null>(null);
   const [form, setForm] = useState<RoomFormState>(emptyForm);
@@ -49,7 +50,6 @@ export function RoomsManagement() {
 
   async function loadPageData() {
     setLoading(true);
-    setMessage("");
 
     try {
       const [propertyList, roomList] = await Promise.all([
@@ -59,7 +59,7 @@ export function RoomsManagement() {
       setProperties(propertyList);
       setRooms(roomList);
     } catch (error) {
-      setMessage(getApiErrorMessage(error));
+      toast.error("Unable to load rooms", getApiErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -72,21 +72,18 @@ export function RoomsManagement() {
       property_id: properties[0]?.id ?? "",
     });
     setModalMode("create");
-    setMessage("");
   }
 
   function openViewModal(room: RoomResponse) {
     setSelectedRoom(room);
     setForm(roomToForm(room));
     setModalMode("view");
-    setMessage("");
   }
 
   function openEditModal(room: RoomResponse) {
     setSelectedRoom(room);
     setForm(roomToForm(room));
     setModalMode("edit");
-    setMessage("");
   }
 
   function closeModal() {
@@ -108,7 +105,6 @@ export function RoomsManagement() {
     }
 
     setSaving(true);
-    setMessage("");
 
     try {
       let successMessage = "";
@@ -124,12 +120,12 @@ export function RoomsManagement() {
       }
 
       await loadPageData();
-      setMessage(successMessage);
+      toast.success(successMessage);
       setModalMode(null);
       setSelectedRoom(null);
       setForm(emptyForm);
     } catch (error) {
-      setMessage(getApiErrorMessage(error));
+      toast.error("Unable to save room", getApiErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -144,14 +140,12 @@ export function RoomsManagement() {
       return;
     }
 
-    setMessage("");
-
     try {
       await roomService.updateRoom(room.id, { active: false });
       await loadPageData();
-      setMessage("Room deactivated.");
+      toast.warning("Room deactivated", `${room.room_number} is now inactive.`);
     } catch (error) {
-      setMessage(getApiErrorMessage(error));
+      toast.error("Unable to delete room", getApiErrorMessage(error));
     }
   }
 
@@ -182,12 +176,6 @@ export function RoomsManagement() {
         <SummaryTile label="Active rooms" value={String(activeRooms)} />
         <SummaryTile label="Inactive rooms" value={String(rooms.length - activeRooms)} />
       </section>
-
-      {message ? (
-        <p className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {message}
-        </p>
-      ) : null}
 
       <section className="overflow-hidden rounded border border-stone-300 bg-white shadow-sm">
         <div className="border-b border-stone-300 px-5 py-4">
