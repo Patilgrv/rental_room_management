@@ -9,6 +9,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql  # <--- 1. Import postgresql dialect
 
 revision: str = "0001_foundation"
 down_revision: str | None = None
@@ -17,7 +18,10 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    user_role = sa.Enum("owner", name="user_role")
+    # 2. Use postgresql.ENUM explicitly
+    user_role = postgresql.ENUM("owner", name="user_role", create_type=False)
+    
+    # Create the type safely first
     user_role.create(op.get_bind(), checkfirst=True)
 
     op.create_table(
@@ -25,6 +29,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), nullable=False),
         sa.Column("email", sa.String(length=320), nullable=False),
         sa.Column("password_hash", sa.String(length=255), nullable=False),
+        # 3. Pass postgresql.ENUM here — create_type=False prevents table creation from firing duplicate CREATE TYPE
         sa.Column("role", user_role, server_default="owner", nullable=False),
         sa.Column("active", sa.Boolean(), server_default=sa.true(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
@@ -80,4 +85,4 @@ def downgrade() -> None:
     op.drop_table("properties")
     op.drop_index("ix_users_email", table_name="users")
     op.drop_table("users")
-    sa.Enum(name="user_role").drop(op.get_bind(), checkfirst=True)
+    postgresql.ENUM(name="user_role").drop(op.get_bind(), checkfirst=True)
