@@ -12,6 +12,12 @@ class ManualMeterReadingCreate(BaseModel):
     confirmed_reading: Decimal = Field(ge=0, decimal_places=3)
 
 
+class ImageMeterReadingCreate(BaseModel):
+    room_id: UUID
+    tenancy_id: UUID
+    reading_date: date
+
+
 class MeterReadingResponse(BaseModel):
     id: UUID
     room_id: UUID
@@ -20,6 +26,7 @@ class MeterReadingResponse(BaseModel):
     previous_reading: Decimal
     ocr_reading: Decimal | None
     confirmed_reading: Decimal | None
+    image_key: str | None
     confidence: Decimal | None
     status: str
     confirmed_at: datetime | None

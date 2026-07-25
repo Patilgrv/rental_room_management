@@ -7,7 +7,7 @@ from fastapi import HTTPException
 
 from app.models.person import Person
 from app.models.room import Room
-from app.models.tenancy import Tenancy, TenancyStatus
+from app.models.tenancy import Tenancy, TenancyOccupant, TenancyStatus
 from app.schemas.tenancy import OccupantCreate, TenancyCreate
 from app.services.tenancy_service import TenancyService
 
@@ -171,3 +171,41 @@ def test_get_active_for_room_returns_current_tenancy() -> None:
     tenancy = service.get_active_for_room(room.id)
 
     assert tenancy == active_tenancy
+
+
+def test_end_tenancy_marks_active_occupants_left() -> None:
+    room = Room(
+        id=uuid4(),
+        property_id=uuid4(),
+        room_number="Room 1",
+        default_rent=Decimal("5000.00"),
+        electricity_rate=Decimal("10.00"),
+        billing_day=1,
+        due_day=5,
+        active=True,
+    )
+    person = Person(id=uuid4(), full_name="Tenant", active=True)
+    tenancy = Tenancy(
+        id=uuid4(),
+        room_id=room.id,
+        start_date=date(2026, 7, 1),
+        agreed_rent=Decimal("5000.00"),
+        deposit=Decimal("0.00"),
+        expected_occupants=1,
+        status=TenancyStatus.active,
+    )
+    tenancy.occupants.append(
+        TenancyOccupant(
+            tenancy_id=tenancy.id,
+            person_id=person.id,
+            joined_date=date(2026, 7, 1),
+        )
+    )
+    tenancies = FakeTenancyRepository()
+    tenancies.add(tenancy)
+    service = TenancyService(tenancies, FakeRoomRepository(room), FakePersonRepository(person))
+
+    ended = service.end(tenancy.id, date(2026, 8, 1))
+
+    assert ended.status == TenancyStatus.ended
+    assert ended.occupants[0].left_date == date(2026, 8, 1)

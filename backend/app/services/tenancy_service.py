@@ -93,6 +93,9 @@ class TenancyService:
             )
         tenancy.end_date = end_date
         tenancy.status = TenancyStatus.ended
+        for occupant in tenancy.occupants:
+            if occupant.left_date is None:
+                occupant.left_date = end_date
         return tenancy
 
     def add_occupant(self, tenancy_id: UUID, payload: OccupantCreate) -> TenancyOccupant:

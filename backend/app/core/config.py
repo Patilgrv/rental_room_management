@@ -21,7 +21,10 @@ class Settings(BaseSettings):
     cloudinary_api_key: str | None = None
     cloudinary_api_secret: str | None = None
     cloudinary_people_folder: str = "rental-room-manager/people"
+    cloudinary_meter_readings_folder: str = "rental-room-manager/meter-readings"
     max_person_image_upload_mb: int = 5
+    max_meter_reading_image_upload_mb: int = 5
+    tesseract_cmd: str | None = None
 
     model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
 

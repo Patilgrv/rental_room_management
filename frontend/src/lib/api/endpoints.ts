@@ -33,6 +33,7 @@ export const API_ENDPOINTS = {
   },
   meterReadings: {
     manual: "/meter-readings/manual",
+    image: "/meter-readings/image",
     detail: (readingId: string) => `/meter-readings/${readingId}`,
     byRoom: (roomId: string) => `/meter-readings/rooms/${roomId}`,
   },

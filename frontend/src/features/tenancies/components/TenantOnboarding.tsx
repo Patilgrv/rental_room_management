@@ -8,7 +8,11 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { personService, roomService, tenancyService } from "@/lib/api/services";
 import type { PersonCreateRequest, PersonResponse } from "@/types/api/person";
 import type { RoomResponse } from "@/types/api/room";
-import type { OccupantCreateRequest, TenancyWithOccupantsResponse } from "@/types/api/tenancy";
+import type {
+  OccupantCreateRequest,
+  OccupantResponse,
+  TenancyWithOccupantsResponse,
+} from "@/types/api/tenancy";
 
 type TenantFormState = {
   full_name: string;
@@ -35,6 +39,29 @@ type AssignmentFormState = {
   deposit: string;
   expected_occupants: string;
   rent_responsible: boolean;
+};
+
+type LifecycleModal =
+  | { mode: "view"; tenancy: TenancyWithOccupantsResponse }
+  | { mode: "addOccupant"; tenancy: TenancyWithOccupantsResponse }
+  | { mode: "endTenancy"; tenancy: TenancyWithOccupantsResponse };
+
+type OccupantConfirmTarget = {
+  action: "makePrimary" | "markLeft";
+  occupant: OccupantResponse;
+  tenancy: TenancyWithOccupantsResponse;
+};
+
+type AddOccupantFormState = {
+  person_id: string;
+  role: "primary" | "occupant";
+  relationship: string;
+  joined_date: string;
+  rent_responsible: boolean;
+};
+
+type EndTenancyFormState = {
+  end_date: string;
 };
 
 const emptyTenantForm: TenantFormState = {
@@ -66,6 +93,18 @@ const emptyAssignmentForm: AssignmentFormState = {
   rent_responsible: true,
 };
 
+const emptyAddOccupantForm: AddOccupantFormState = {
+  person_id: "",
+  role: "occupant",
+  relationship: "",
+  joined_date: today,
+  rent_responsible: false,
+};
+
+const emptyEndTenancyForm: EndTenancyFormState = {
+  end_date: today,
+};
+
 export function TenantOnboarding() {
   const toast = useToast();
   const [people, setPeople] = useState<PersonResponse[]>([]);
@@ -74,9 +113,17 @@ export function TenantOnboarding() {
   const [tenantForm, setTenantForm] = useState<TenantFormState>(emptyTenantForm);
   const [tenantFiles, setTenantFiles] = useState<TenantFileState>(emptyTenantFiles);
   const [assignmentForm, setAssignmentForm] = useState<AssignmentFormState>(emptyAssignmentForm);
+  const [lifecycleModal, setLifecycleModal] = useState<LifecycleModal | null>(null);
+  const [occupantConfirmTarget, setOccupantConfirmTarget] =
+    useState<OccupantConfirmTarget | null>(null);
+  const [addOccupantForm, setAddOccupantForm] =
+    useState<AddOccupantFormState>(emptyAddOccupantForm);
+  const [endTenancyForm, setEndTenancyForm] =
+    useState<EndTenancyFormState>(emptyEndTenancyForm);
   const [loading, setLoading] = useState(true);
   const [savingTenant, setSavingTenant] = useState(false);
   const [savingAssignment, setSavingAssignment] = useState(false);
+  const [savingLifecycle, setSavingLifecycle] = useState(false);
 
   const roomById = useMemo(() => new Map(rooms.map((room) => [room.id, room])), [rooms]);
   const activeTenancyByRoomId = useMemo(
@@ -130,6 +177,36 @@ export function TenantOnboarding() {
 
   function updateAssignmentField(field: keyof AssignmentFormState, value: string | boolean) {
     setAssignmentForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function updateAddOccupantField(field: keyof AddOccupantFormState, value: string | boolean) {
+    setAddOccupantForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function openLifecycleModal(mode: LifecycleModal["mode"], tenancy: TenancyWithOccupantsResponse) {
+    setLifecycleModal({ mode, tenancy });
+
+    if (mode === "addOccupant") {
+      setAddOccupantForm({
+        ...emptyAddOccupantForm,
+        joined_date: tenancy.start_date,
+        person_id: people.find((person) => person.active)?.id ?? "",
+      });
+    }
+
+    if (mode === "endTenancy") {
+      setEndTenancyForm(emptyEndTenancyForm);
+    }
+  }
+
+  function closeLifecycleModal() {
+    if (savingLifecycle) {
+      return;
+    }
+
+    setLifecycleModal(null);
+    setAddOccupantForm(emptyAddOccupantForm);
+    setEndTenancyForm(emptyEndTenancyForm);
   }
 
   async function handleCreateTenant(event: FormEvent<HTMLFormElement>) {
@@ -213,6 +290,93 @@ export function TenantOnboarding() {
     } finally {
       setSavingAssignment(false);
     }
+  }
+
+  async function handleAddOccupant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!lifecycleModal || lifecycleModal.mode !== "addOccupant") {
+      return;
+    }
+
+    setSavingLifecycle(true);
+
+    try {
+      await tenancyService.addOccupant(lifecycleModal.tenancy.id, {
+        person_id: addOccupantForm.person_id,
+        role: addOccupantForm.role,
+        relationship: nullableText(addOccupantForm.relationship),
+        joined_date: addOccupantForm.joined_date,
+        rent_responsible: addOccupantForm.rent_responsible,
+      });
+      await reloadTenancies();
+      setLifecycleModal(null);
+      toast.success("Occupant added", "The person is now linked to this room tenancy.");
+    } catch (error) {
+      toast.error("Unable to add occupant", getApiErrorMessage(error));
+    } finally {
+      setSavingLifecycle(false);
+    }
+  }
+
+  async function handleEndTenancy(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!lifecycleModal || lifecycleModal.mode !== "endTenancy") {
+      return;
+    }
+
+    setSavingLifecycle(true);
+
+    try {
+      await tenancyService.endTenancy(lifecycleModal.tenancy.id, {
+        end_date: endTenancyForm.end_date,
+      });
+      await reloadTenancies();
+      setLifecycleModal(null);
+      toast.warning("Tenancy ended", "The room is now available for a future tenancy.");
+    } catch (error) {
+      toast.error("Unable to end tenancy", getApiErrorMessage(error));
+    } finally {
+      setSavingLifecycle(false);
+    }
+  }
+
+  async function handleConfirmOccupantAction(target: OccupantConfirmTarget) {
+    setSavingLifecycle(true);
+
+    try {
+      if (target.action === "makePrimary") {
+        await tenancyService.updateOccupant(target.tenancy.id, target.occupant.person_id, {
+          role: "primary",
+        });
+        toast.success("Primary tenant updated", "This occupant is now the primary tenant.");
+      }
+
+      if (target.action === "markLeft") {
+        await tenancyService.updateOccupant(target.tenancy.id, target.occupant.person_id, {
+          left_date: today,
+        });
+        toast.warning("Occupant marked left", "The occupant remains in tenancy history.");
+      }
+
+      const tenancyList = await reloadTenancies();
+      const updatedTenancy = tenancyList.find((tenancy) => tenancy.id === target.tenancy.id);
+      if (updatedTenancy && lifecycleModal?.tenancy.id === updatedTenancy.id) {
+        setLifecycleModal({ ...lifecycleModal, tenancy: updatedTenancy });
+      }
+      setOccupantConfirmTarget(null);
+    } catch (error) {
+      toast.error("Unable to update occupant", getApiErrorMessage(error));
+    } finally {
+      setSavingLifecycle(false);
+    }
+  }
+
+  async function reloadTenancies(): Promise<TenancyWithOccupantsResponse[]> {
+    const tenancyList = await tenancyService.listTenancies(false);
+    setTenancies(tenancyList);
+    return tenancyList;
   }
 
   return (
@@ -498,12 +662,13 @@ export function TenantOnboarding() {
                 <th className="px-5 py-3 font-semibold">Start</th>
                 <th className="px-5 py-3 font-semibold">End</th>
                 <th className="px-5 py-3 font-semibold">Status</th>
+                <th className="px-5 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200">
               {loading ? (
                 <tr>
-                  <td className="px-5 py-6 text-slate-600" colSpan={7}>
+                  <td className="px-5 py-6 text-slate-600" colSpan={8}>
                     Loading tenant assignments...
                   </td>
                 </tr>
@@ -511,7 +676,7 @@ export function TenantOnboarding() {
 
               {!loading && tenancies.length === 0 ? (
                 <tr>
-                  <td className="px-5 py-6 text-slate-600" colSpan={7}>
+                  <td className="px-5 py-6 text-slate-600" colSpan={8}>
                     No tenant assignments found.
                   </td>
                 </tr>
@@ -553,6 +718,25 @@ export function TenantOnboarding() {
                             {tenancy.status}
                           </span>
                         </td>
+                        <td className="px-5 py-4">
+                          <div className="flex flex-wrap gap-2">
+                            <ActionButton
+                              label="View"
+                              onClick={() => openLifecycleModal("view", tenancy)}
+                            />
+                            <ActionButton
+                              label="Add occupant"
+                              disabled={tenancy.status !== "active"}
+                              onClick={() => openLifecycleModal("addOccupant", tenancy)}
+                            />
+                            <ActionButton
+                              label="End"
+                              disabled={tenancy.status !== "active"}
+                              tone="danger"
+                              onClick={() => openLifecycleModal("endTenancy", tenancy)}
+                            />
+                          </div>
+                        </td>
                       </tr>
                     );
                   })
@@ -561,6 +745,32 @@ export function TenantOnboarding() {
           </table>
         </div>
       </section>
+
+      {lifecycleModal ? (
+        <LifecycleModal
+          addOccupantForm={addOccupantForm}
+          availablePeople={people.filter((person) => person.active)}
+          endTenancyForm={endTenancyForm}
+          modal={lifecycleModal}
+          roomName={roomById.get(lifecycleModal.tenancy.room_id)?.room_number ?? "Unknown room"}
+          saving={savingLifecycle}
+          onAddOccupantSubmit={handleAddOccupant}
+          onCancel={closeLifecycleModal}
+          onEndTenancyChange={(value) => setEndTenancyForm({ end_date: value })}
+          onEndTenancySubmit={handleEndTenancy}
+          onOccupantAction={(target) => setOccupantConfirmTarget(target)}
+          onUpdateAddOccupant={updateAddOccupantField}
+        />
+      ) : null}
+
+      {occupantConfirmTarget ? (
+        <OccupantConfirmDialog
+          target={occupantConfirmTarget}
+          saving={savingLifecycle}
+          onCancel={() => setOccupantConfirmTarget(null)}
+          onConfirm={() => void handleConfirmOccupantAction(occupantConfirmTarget)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -573,6 +783,452 @@ function SummaryTile({ label, value }: Readonly<{ label: string; value: string }
     <div className="rounded border border-stone-300 bg-white p-4 shadow-sm">
       <p className="text-sm text-slate-500">{label}</p>
       <p className="mt-2 text-2xl font-semibold text-slate-950">{value}</p>
+    </div>
+  );
+}
+
+function ActionButton({
+  disabled = false,
+  label,
+  onClick,
+  tone = "default",
+}: Readonly<{
+  disabled?: boolean;
+  label: string;
+  onClick: () => void;
+  tone?: "default" | "danger";
+}>) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className={[
+        "rounded border px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50",
+        tone === "danger"
+          ? "border-red-200 text-red-700 hover:bg-red-50"
+          : "border-stone-300 text-slate-700 hover:bg-stone-100",
+      ].join(" ")}
+    >
+      {label}
+    </button>
+  );
+}
+
+function LifecycleModal({
+  addOccupantForm,
+  availablePeople,
+  endTenancyForm,
+  modal,
+  onAddOccupantSubmit,
+  onCancel,
+  onEndTenancyChange,
+  onEndTenancySubmit,
+  onOccupantAction,
+  onUpdateAddOccupant,
+  roomName,
+  saving,
+}: Readonly<{
+  addOccupantForm: AddOccupantFormState;
+  availablePeople: PersonResponse[];
+  endTenancyForm: EndTenancyFormState;
+  modal: LifecycleModal;
+  onAddOccupantSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+  onEndTenancyChange: (value: string) => void;
+  onEndTenancySubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onOccupantAction: (target: OccupantConfirmTarget) => void;
+  onUpdateAddOccupant: (field: keyof AddOccupantFormState, value: string | boolean) => void;
+  roomName: string;
+  saving: boolean;
+}>) {
+  const title =
+    modal.mode === "view"
+      ? "Tenancy details"
+      : modal.mode === "addOccupant"
+        ? "Add occupant"
+        : "End tenancy";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 py-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded border border-stone-300 bg-white shadow-xl"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="border-b border-stone-300 px-5 py-4">
+          <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">
+            {roomName}
+          </p>
+          <h2 className="mt-1 text-xl font-semibold text-slate-950">{title}</h2>
+          <p className="mt-1 text-sm text-slate-500">Tenancy ID: {modal.tenancy.id}</p>
+        </div>
+
+        {modal.mode === "view" ? (
+          <TenancyDetailView
+            modal={modal}
+            roomName={roomName}
+            onCancel={onCancel}
+            onOccupantAction={onOccupantAction}
+          />
+        ) : null}
+
+        {modal.mode === "addOccupant" ? (
+          <AddOccupantForm
+            availablePeople={availablePeople}
+            form={addOccupantForm}
+            existingOccupants={modal.tenancy.occupants}
+            saving={saving}
+            onCancel={onCancel}
+            onSubmit={onAddOccupantSubmit}
+            onUpdate={onUpdateAddOccupant}
+          />
+        ) : null}
+
+        {modal.mode === "endTenancy" ? (
+          <EndTenancyForm
+            form={endTenancyForm}
+            saving={saving}
+            onCancel={onCancel}
+            onChange={onEndTenancyChange}
+            onSubmit={onEndTenancySubmit}
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function TenancyDetailView({
+  modal,
+  onCancel,
+  onOccupantAction,
+  roomName,
+}: Readonly<{
+  modal: Extract<LifecycleModal, { mode: "view" }>;
+  onCancel: () => void;
+  onOccupantAction: (target: OccupantConfirmTarget) => void;
+  roomName: string;
+}>) {
+  return (
+    <>
+      <dl className="grid gap-4 px-5 py-5 text-sm sm:grid-cols-4">
+        <DetailItem label="Room" value={roomName} />
+        <DetailItem label="Rent" value={`Rs ${modal.tenancy.agreed_rent}`} />
+        <DetailItem label="Start date" value={modal.tenancy.start_date} />
+        <DetailItem label="Status" value={modal.tenancy.status} />
+      </dl>
+
+      <div className="border-t border-stone-300 px-5 py-5">
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          Occupants
+        </h3>
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="bg-stone-50 text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Name</th>
+                <th className="px-3 py-2 font-semibold">Role</th>
+                <th className="px-3 py-2 font-semibold">Joined</th>
+                <th className="px-3 py-2 font-semibold">Left</th>
+                <th className="px-3 py-2 font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-200">
+              {modal.tenancy.occupants.map((occupant) => {
+                const isActive = occupant.left_date === null && modal.tenancy.status === "active";
+                return (
+                  <tr key={occupant.person_id}>
+                    <td className="px-3 py-3 text-slate-800">
+                      {occupant.person?.full_name ?? occupant.person_id}
+                    </td>
+                    <td className="px-3 py-3 text-slate-700">{formatRole(occupant.role)}</td>
+                    <td className="px-3 py-3 text-slate-700">{occupant.joined_date}</td>
+                    <td className="px-3 py-3 text-slate-700">{occupant.left_date ?? "-"}</td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        <ActionButton
+                          label="Make primary"
+                          disabled={!isActive || occupant.role === "primary"}
+                          onClick={() =>
+                            onOccupantAction({
+                              action: "makePrimary",
+                              occupant,
+                              tenancy: modal.tenancy,
+                            })
+                          }
+                        />
+                        <ActionButton
+                          label="Mark left"
+                          disabled={!isActive}
+                          tone="danger"
+                          onClick={() =>
+                            onOccupantAction({
+                              action: "markLeft",
+                              occupant,
+                              tenancy: modal.tenancy,
+                            })
+                          }
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="flex justify-end border-t border-stone-300 px-5 py-4">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-10 rounded bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800"
+        >
+          Close
+        </button>
+      </div>
+    </>
+  );
+}
+
+function AddOccupantForm({
+  availablePeople,
+  existingOccupants,
+  form,
+  onCancel,
+  onSubmit,
+  onUpdate,
+  saving,
+}: Readonly<{
+  availablePeople: PersonResponse[];
+  existingOccupants: OccupantResponse[];
+  form: AddOccupantFormState;
+  onCancel: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onUpdate: (field: keyof AddOccupantFormState, value: string | boolean) => void;
+  saving: boolean;
+}>) {
+  const currentOccupantIds = new Set(
+    existingOccupants
+      .filter((occupant) => occupant.left_date === null)
+      .map((occupant) => occupant.person_id),
+  );
+  const selectablePeople = availablePeople.filter((person) => !currentOccupantIds.has(person.id));
+
+  return (
+    <form className="grid gap-4 px-5 py-5 sm:grid-cols-2" onSubmit={onSubmit}>
+      <Field label="Person">
+        <select
+          value={form.person_id}
+          required
+          onChange={(event) => onUpdate("person_id", event.target.value)}
+          className={inputClass}
+        >
+          <option value="">Select person</option>
+          {selectablePeople.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.full_name}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Role">
+        <select
+          value={form.role}
+          onChange={(event) => onUpdate("role", event.target.value as "primary" | "occupant")}
+          className={inputClass}
+        >
+          <option value="occupant">Occupant</option>
+          <option value="primary">Primary tenant</option>
+        </select>
+      </Field>
+
+      <Field label="Relationship">
+        <input
+          value={form.relationship}
+          maxLength={80}
+          onChange={(event) => onUpdate("relationship", event.target.value)}
+          className={inputClass}
+        />
+      </Field>
+
+      <Field label="Joined date">
+        <input
+          value={form.joined_date}
+          required
+          type="date"
+          onChange={(event) => onUpdate("joined_date", event.target.value)}
+          className={inputClass}
+        />
+      </Field>
+
+      <label className="mt-7 flex h-11 items-center gap-3 rounded border border-stone-300 px-3 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={form.rent_responsible}
+          onChange={(event) => onUpdate("rent_responsible", event.target.checked)}
+        />
+        Rent responsible
+      </label>
+
+      <div className="flex justify-end gap-3 sm:col-span-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="h-10 rounded border border-stone-300 px-4 text-sm font-semibold hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving || selectablePeople.length === 0}
+          className="h-10 rounded bg-teal-700 px-4 text-sm font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+        >
+          {saving ? "Saving..." : "Add occupant"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function EndTenancyForm({
+  form,
+  onCancel,
+  onChange,
+  onSubmit,
+  saving,
+}: Readonly<{
+  form: EndTenancyFormState;
+  onCancel: () => void;
+  onChange: (value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  saving: boolean;
+}>) {
+  return (
+    <form className="px-5 py-5" onSubmit={onSubmit}>
+      <p className="text-sm leading-6 text-slate-700">
+        Ending this tenancy will mark the tenancy as ended and close active occupants with the same
+        end date.
+      </p>
+
+      <div className="mt-4 max-w-xs">
+        <Field label="End date">
+          <input
+            value={form.end_date}
+            required
+            type="date"
+            onChange={(event) => onChange(event.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </div>
+
+      <div className="mt-5 flex justify-end gap-3 border-t border-stone-300 pt-4">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="h-10 rounded border border-stone-300 px-4 text-sm font-semibold hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="h-10 rounded bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+        >
+          {saving ? "Ending..." : "End tenancy"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function OccupantConfirmDialog({
+  onCancel,
+  onConfirm,
+  saving,
+  target,
+}: Readonly<{
+  onCancel: () => void;
+  onConfirm: () => void;
+  saving: boolean;
+  target: OccupantConfirmTarget;
+}>) {
+  const occupantName = target.occupant.person?.full_name ?? target.occupant.person_id;
+  const isPrimaryAction = target.action === "makePrimary";
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 px-4 py-6"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        className="w-full max-w-md rounded border border-stone-300 bg-white shadow-xl"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="border-b border-stone-300 px-5 py-4">
+          <p className="text-sm font-semibold uppercase tracking-wide text-amber-700">
+            Confirm occupant update
+          </p>
+          <h2 className="mt-1 text-xl font-semibold text-slate-950">
+            {isPrimaryAction ? "Make primary tenant" : "Mark occupant left"}
+          </h2>
+        </div>
+
+        <div className="px-5 py-5">
+          <p className="text-sm leading-6 text-slate-700">
+            {isPrimaryAction
+              ? `Make ${occupantName} the primary tenant for this room?`
+              : `Mark ${occupantName} as left today?`}
+          </p>
+        </div>
+
+        <div className="flex justify-end gap-3 border-t border-stone-300 px-5 py-4">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={saving}
+            className="h-10 rounded border border-stone-300 px-4 text-sm font-semibold hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={saving}
+            className={[
+              "h-10 rounded px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:bg-slate-400",
+              isPrimaryAction ? "bg-teal-700 hover:bg-teal-800" : "bg-red-700 hover:bg-red-800",
+            ].join(" ")}
+          >
+            {saving ? "Saving..." : isPrimaryAction ? "Make primary" : "Mark left"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DetailItem({ label, value }: Readonly<{ label: string; value: string }>) {
+  return (
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+      <dd className="mt-1 text-slate-800">{value}</dd>
     </div>
   );
 }
@@ -671,4 +1327,8 @@ function formToOccupantCreateRequest(form: AssignmentFormState): OccupantCreateR
 function nullableText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function formatRole(role: "primary" | "occupant"): string {
+  return role === "primary" ? "Primary" : "Occupant";
 }

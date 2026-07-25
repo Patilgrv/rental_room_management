@@ -1,11 +1,5 @@
-import { PlaceholderPage } from "@/features/placeholder/PlaceholderPage";
+import { MeterReadingManagement } from "@/features/meter-readings/components/MeterReadingManagement";
 
 export default function MeterReadingsPage() {
-  return (
-    <PlaceholderPage
-      title="Meter Readings"
-      description="Manual readings come first. OCR confirmation will be added later."
-      items={["Room", "Reading date", "Previous reading", "Current reading", "Status"]}
-    />
-  );
+  return <MeterReadingManagement />;
 }
