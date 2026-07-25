@@ -36,7 +36,9 @@ class PersonResponse(BaseModel):
     emergency_contact_phone: str | None
     aadhaar_number: str | None
     photo_url: str | None
+    photo_public_id: str | None
     aadhaar_card_image_url: str | None
+    aadhaar_card_image_public_id: str | None
     active: bool
     created_at: datetime
     updated_at: datetime

@@ -1,4 +1,5 @@
 from app.schemas.person import PersonCreate, PersonUpdate
+from app.services.image_storage_service import PersonImageKind, StoredImage
 from app.services.person_service import PersonService
 
 
@@ -17,6 +18,14 @@ class FakePersonRepository:
     def add(self, person):
         self.people.append(person)
         return person
+
+
+class FakeImageStorage:
+    def upload_person_image(self, person_id, file, kind: PersonImageKind) -> StoredImage:
+        return StoredImage(
+            url=f"https://res.cloudinary.com/demo/{person_id}/{kind.value}.jpg",
+            public_id=f"people/{person_id}/{kind.value}",
+        )
 
 
 def test_create_person_saves_tenant_identity_details() -> None:
@@ -61,3 +70,28 @@ def test_update_person_can_change_emergency_contact_details() -> None:
 
     assert updated.emergency_contact_name == "Updated Contact"
     assert updated.emergency_contact_phone == "9000000000"
+
+
+def test_upload_photo_stores_cloudinary_url_and_public_id() -> None:
+    people = FakePersonRepository()
+    service = PersonService(people, FakeImageStorage())
+    person = service.create(PersonCreate(full_name="Rahul Sharma"))
+
+    updated = service.upload_photo(person.id, file=object())
+
+    assert updated.photo_url == f"https://res.cloudinary.com/demo/{person.id}/photo.jpg"
+    assert updated.photo_public_id == f"people/{person.id}/photo"
+
+
+def test_upload_aadhaar_card_stores_cloudinary_url_and_public_id() -> None:
+    people = FakePersonRepository()
+    service = PersonService(people, FakeImageStorage())
+    person = service.create(PersonCreate(full_name="Rahul Sharma"))
+
+    updated = service.upload_aadhaar_card(person.id, file=object())
+
+    assert (
+        updated.aadhaar_card_image_url
+        == f"https://res.cloudinary.com/demo/{person.id}/aadhaar-card.jpg"
+    )
+    assert updated.aadhaar_card_image_public_id == f"people/{person.id}/aadhaar-card"

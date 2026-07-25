@@ -23,6 +23,12 @@ export type ApiClient = {
     options?: RequestOptions,
   ): Promise<TResponse>;
 
+  postMultipart<TResponse>(
+    endpoint: string,
+    formData: FormData,
+    options?: RequestOptions,
+  ): Promise<TResponse>;
+
   postForm<TResponse>(
     endpoint: string,
     formData: URLSearchParams,
@@ -113,10 +119,30 @@ export function createApiClient(baseUrl: string): ApiClient {
     }
   }
 
+  async function postMultipart<TResponse>(
+    endpoint: string,
+    formData: FormData,
+    options: RequestOptions = {},
+  ): Promise<TResponse> {
+    const finishRequest = apiActivity.start();
+
+    try {
+      const response = await http.post<TResponse>(endpoint, formData, {
+        headers: options.headers,
+      });
+      return response.data;
+    } catch (error) {
+      throw toApiError(error);
+    } finally {
+      finishRequest();
+    }
+  }
+
   return {
     get,
     patchJson,
     postJson,
+    postMultipart,
     postForm,
   };
 }

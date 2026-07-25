@@ -18,7 +18,9 @@ class Person(Base, TimestampMixin):
     emergency_contact_phone: Mapped[str | None] = mapped_column(String(40))
     aadhaar_number: Mapped[str | None] = mapped_column(String(20))
     photo_url: Mapped[str | None] = mapped_column(String(500))
+    photo_public_id: Mapped[str | None] = mapped_column(String(255))
     aadhaar_card_image_url: Mapped[str | None] = mapped_column(String(500))
+    aadhaar_card_image_public_id: Mapped[str | None] = mapped_column(String(255))
     active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=true(), nullable=False
     )

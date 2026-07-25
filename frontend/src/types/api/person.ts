@@ -5,8 +5,6 @@ export type PersonCreateRequest = {
   emergency_contact_name?: string | null;
   emergency_contact_phone?: string | null;
   aadhaar_number?: string | null;
-  photo_url?: string | null;
-  aadhaar_card_image_url?: string | null;
 };
 
 export type PersonUpdateRequest = Partial<PersonCreateRequest> & {
@@ -22,7 +20,9 @@ export type PersonResponse = {
   emergency_contact_phone: string | null;
   aadhaar_number: string | null;
   photo_url: string | null;
+  photo_public_id: string | null;
   aadhaar_card_image_url: string | null;
+  aadhaar_card_image_public_id: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;

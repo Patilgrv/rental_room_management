@@ -20,6 +20,8 @@ export const API_ENDPOINTS = {
   people: {
     base: "/people",
     detail: (personId: string) => `/people/${personId}`,
+    photo: (personId: string) => `/people/${personId}/photo`,
+    aadhaarCard: (personId: string) => `/people/${personId}/aadhaar-card`,
   },
   tenancies: {
     base: "/tenancies",
