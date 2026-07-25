@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+
+import { AppFeedbackProvider } from "@/components/feedback/AppFeedbackProvider";
+
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,7 +17,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <AppFeedbackProvider>{children}</AppFeedbackProvider>
+      </body>
     </html>
   );
 }

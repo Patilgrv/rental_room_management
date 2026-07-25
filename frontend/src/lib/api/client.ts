@@ -2,6 +2,7 @@ import axios, { AxiosError, AxiosHeaders, type AxiosInstance, type AxiosRequestC
 
 import { ApiError } from "@/lib/api/errors";
 import { tokenStorage } from "@/lib/auth/tokenStorage";
+import { apiActivity } from "@/lib/ui/feedbackStore";
 
 type RequestOptions = {
   headers?: AxiosRequestConfig["headers"];
@@ -40,11 +41,15 @@ export function createApiClient(baseUrl: string): ApiClient {
     endpoint: string,
     options: RequestOptions = {},
   ): Promise<TResponse> {
+    const finishRequest = apiActivity.start();
+
     try {
       const response = await http.get<TResponse>(endpoint, { headers: options.headers });
       return response.data;
     } catch (error) {
       throw toApiError(error);
+    } finally {
+      finishRequest();
     }
   }
 
@@ -53,6 +58,8 @@ export function createApiClient(baseUrl: string): ApiClient {
     payload: TRequest,
     options: RequestOptions = {},
   ): Promise<TResponse> {
+    const finishRequest = apiActivity.start();
+
     try {
       const response = await http.post<TResponse>(endpoint, payload, {
         headers: options.headers,
@@ -60,6 +67,8 @@ export function createApiClient(baseUrl: string): ApiClient {
       return response.data;
     } catch (error) {
       throw toApiError(error);
+    } finally {
+      finishRequest();
     }
   }
 
@@ -68,6 +77,8 @@ export function createApiClient(baseUrl: string): ApiClient {
     payload: TRequest,
     options: RequestOptions = {},
   ): Promise<TResponse> {
+    const finishRequest = apiActivity.start();
+
     try {
       const response = await http.patch<TResponse>(endpoint, payload, {
         headers: options.headers,
@@ -75,6 +86,8 @@ export function createApiClient(baseUrl: string): ApiClient {
       return response.data;
     } catch (error) {
       throw toApiError(error);
+    } finally {
+      finishRequest();
     }
   }
 
@@ -83,6 +96,8 @@ export function createApiClient(baseUrl: string): ApiClient {
     formData: URLSearchParams,
     options: RequestOptions = {},
   ): Promise<TResponse> {
+    const finishRequest = apiActivity.start();
+
     try {
       const response = await http.post<TResponse>(endpoint, formData, {
         headers: {
@@ -93,6 +108,8 @@ export function createApiClient(baseUrl: string): ApiClient {
       return response.data;
     } catch (error) {
       throw toApiError(error);
+    } finally {
+      finishRequest();
     }
   }
 
