@@ -6,16 +6,24 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_owner
 from app.db.session import get_db
 from app.models.user import User
+from app.repositories.person_repository import PersonRepository
 from app.repositories.property_repository import PropertyRepository
 from app.repositories.room_repository import RoomRepository
+from app.repositories.tenancy_repository import TenancyRepository
 from app.schemas.room import RoomBillingContext, RoomCreate, RoomResponse, RoomUpdate
+from app.schemas.tenancy import TenancyWithOccupantsResponse
 from app.services.room_service import RoomService
+from app.services.tenancy_service import TenancyService
 
 router = APIRouter(prefix="/rooms")
 
 
 def get_room_service(db: Session) -> RoomService:
     return RoomService(RoomRepository(db), PropertyRepository(db))
+
+
+def get_tenancy_service(db: Session) -> TenancyService:
+    return TenancyService(TenancyRepository(db), RoomRepository(db), PersonRepository(db))
 
 
 @router.get("", response_model=list[RoomResponse])
@@ -37,6 +45,15 @@ def create_room(
     db.commit()
     db.refresh(room)
     return room
+
+
+@router.get("/{room_id}/active-tenancy", response_model=TenancyWithOccupantsResponse | None)
+def get_active_tenancy(
+    room_id: UUID,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_owner),
+) -> TenancyWithOccupantsResponse | None:
+    return get_tenancy_service(db).get_active_for_room(room_id)
 
 
 @router.get("/{room_id}", response_model=RoomResponse)
