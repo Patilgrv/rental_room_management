@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -41,3 +41,23 @@ class InvoicePreviewResponse(InvoiceCalculation):
     meter_reading_id: UUID
     billing_month: date
     can_issue: bool
+
+
+class InvoiceCreateRequest(InvoicePreviewRequest):
+    pass
+
+
+class InvoiceResponse(InvoiceCalculation):
+    id: UUID
+    invoice_number: str
+    room_id: UUID
+    tenancy_id: UUID
+    meter_reading_id: UUID
+    billing_month: date
+    status: str
+    notes: str | None
+    issued_at: datetime
+    created_at: datetime
+    updated_at: datetime
+
+    model_config = {"from_attributes": True}
