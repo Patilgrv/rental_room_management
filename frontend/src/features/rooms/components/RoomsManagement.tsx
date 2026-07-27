@@ -236,7 +236,7 @@ export function RoomsManagement() {
                               : "bg-stone-100 text-slate-600",
                           ].join(" ")}
                         >
-                          {room.active ? "Active" : "Inactive"}
+                          {room.active ? "Occupied" : "Vacant"}
                         </span>
                       </td>
                       <td className="px-5 py-4">

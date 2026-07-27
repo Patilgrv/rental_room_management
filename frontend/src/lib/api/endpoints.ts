@@ -38,6 +38,7 @@ export const API_ENDPOINTS = {
     byRoom: (roomId: string) => `/meter-readings/rooms/${roomId}`,
   },
   invoices: {
+    base: "/invoices",
     preview: "/invoices/preview",
   },
 } as const;
